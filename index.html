@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Captación de leads con IA · demo interactiva</title>
+  <meta name="description" content="Demo interactiva de un sistema de captación de leads con IA: la IA contesta al minuto, cualifica, persigue y agenda. Vender sigue siendo cosa de una persona.">
+  <meta property="og:title" content="Captación de leads con IA · demo interactiva">
+  <meta property="og:description" content="Escribe como un cliente y mira lo que pasa al otro lado.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="top">
+    <span class="marca">Captación de leads con IA</span>
+    <nav aria-label="Secciones">
+      <a href="#demo">Demo</a>
+      <a href="#fases">Las 4 fases</a>
+      <a href="#como">Cómo está hecho</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Escribe como un cliente. Mira lo que pasa en la oficina.</h1>
+      <p class="entradilla">
+        Un sistema que contesta a cada contacto en menos de un minuto, le hace las preguntas justas,
+        le insiste lo justo y le pone la cita en la agenda del comercial. La IA contesta, persigue y ordena.
+        Vender sigue siendo cosa de una persona.
+      </p>
+      <p class="aviso">Demo con una empresa ficticia, <b>Instalaciones Bóreas</b> (aerotermia y placas solares en Zaragoza). Las respuestas están simuladas en el navegador; en producción las escribe Claude a través de n8n.</p>
+    </section>
+
+    <section id="demo" class="escenario" aria-label="Demo interactiva">
+      <div class="lado lado-cliente">
+        <h2 class="lado-titulo">El móvil del cliente</h2>
+        <div class="movil">
+          <div class="movil-pantalla" id="pantalla">
+            <form class="web" id="formulario" novalidate>
+              <p class="web-marca">Instalaciones Bóreas</p>
+              <p class="web-titulo">Cuéntanos tu proyecto y te llamamos</p>
+              <label>Nombre
+                <input name="nombre" autocomplete="off" value="Marta" required maxlength="40">
+              </label>
+              <label>Teléfono
+                <input name="telefono" inputmode="tel" autocomplete="off" value="600 000 000" required maxlength="20">
+              </label>
+              <label>¿Qué necesitas?
+                <textarea name="mensaje" rows="2" maxlength="200">Quiero poner aerotermia en casa</textarea>
+              </label>
+              <label class="check">
+                <input type="checkbox" name="acepta" checked>
+                <span>Acepto que me contactéis por WhatsApp o correo sobre esta solicitud.</span>
+              </label>
+              <p class="error" id="error-form" role="alert"></p>
+              <button type="submit" class="boton boton-web">Pedir información</button>
+            </form>
+
+            <div class="chat" id="chat" hidden>
+              <div class="chat-cabecera">
+                <span class="avatar" aria-hidden="true">B</span>
+                <span>
+                  <b>Instalaciones Bóreas</b>
+                  <small id="estado-escribiendo">asistente de IA</small>
+                </span>
+              </div>
+              <ol class="chat-mensajes" id="mensajes" aria-live="polite"></ol>
+              <div class="chat-sugerencias" id="sugerencias"></div>
+              <form class="chat-escribir" id="escribir">
+                <label class="sr" for="caja">Tu mensaje</label>
+                <input id="caja" autocomplete="off" placeholder="Escribe un mensaje" maxlength="300">
+                <button type="submit" class="enviar" aria-label="Enviar">
+                  <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 20.5 21 12 3 3.5l.01 6.6L15 12 3.01 13.9z" fill="currentColor"/></svg>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+        <div class="mandos" id="mandos" aria-label="Simular el paso del tiempo"></div>
+      </div>
+
+      <div class="lado lado-oficina">
+        <h2 class="lado-titulo">El panel del comercial</h2>
+        <div class="panel">
+          <div class="panel-cabecera">
+            <div>
+              <p class="panel-nombre" id="ficha-nombre">Sin leads todavía</p>
+              <p class="panel-sub" id="ficha-sub">Rellena el formulario del móvil para que entre uno.</p>
+            </div>
+            <p class="reloj" title="Hora simulada de la demo"><span id="reloj">lun 09:12</span></p>
+          </div>
+
+          <ol class="fases" id="fases-lead" aria-label="Fase del lead">
+            <li data-fase="1">Captar</li>
+            <li data-fase="2">Seguimiento</li>
+            <li data-fase="3">Reunión</li>
+            <li data-fase="4">Reseña</li>
+          </ol>
+
+          <p class="estado" id="estado" data-tono="neutro">Esperando</p>
+
+          <dl class="ficha" id="ficha">
+            <div><dt>Necesita</dt><dd data-campo="necesita">—</dd></div>
+            <div><dt>Para cuándo</dt><dd data-campo="cuando">—</dd></div>
+            <div><dt>Zona</dt><dd data-campo="zona">—</dd></div>
+            <div><dt>Presupuesto</dt><dd data-campo="presupuesto">—</dd></div>
+          </dl>
+
+          <div class="regla" id="regla">
+            <p class="bloque-titulo">Regla de encaje <span>la escribe el equipo, no la IA</span></p>
+            <ul>
+              <li data-regla="servicio">Aerotermia, placas solares o climatización</li>
+              <li data-regla="zona">Zaragoza y alrededores (CP 500xx y 501xx)</li>
+              <li data-regla="plazo">Plazo de 6 meses o menos</li>
+            </ul>
+          </div>
+
+          <div class="resumen" id="resumen" hidden>
+            <p class="bloque-titulo">Para la visita <span>preparado por la IA</span></p>
+            <div id="resumen-texto"></div>
+          </div>
+
+          <div class="acciones-persona" id="acciones-persona"></div>
+
+          <details class="json">
+            <summary>Lo que devuelve el agente en cada mensaje (JSON)</summary>
+            <pre id="json"></pre>
+          </details>
+        </div>
+
+        <div class="registro">
+          <p class="bloque-titulo">Lo que va pasando
+            <span class="leyenda"><i class="punto ia"></i>IA <i class="punto persona"></i>Persona <i class="punto sistema"></i>Sistema</span>
+          </p>
+          <ol id="registro" aria-live="polite"></ol>
+        </div>
+      </div>
+    </section>
+
+    <section id="fases" class="seccion">
+      <h2>Las cuatro fases</h2>
+      <ol class="pasos">
+        <li>
+          <h3>Captar</h3>
+          <p>Entra un contacto por la web, WhatsApp o una llamada perdida. Al minuto le escribe la IA, dice que es una IA y pregunta de una en una: qué necesita, para cuándo, dónde y, si lo sabe, cuánto quiere gastar. Una regla escrita por el equipo decide si encaja.</p>
+        </li>
+        <li>
+          <h3>Seguimiento</h3>
+          <p>Si deja de contestar: a las 2 horas avisa al comercial para que llame él. Luego un WhatsApp al día 1, un correo al día 3 y un último mensaje al día 7. Si pide que no le escriban, se para todo.</p>
+        </li>
+        <li>
+          <h3>Reunión</h3>
+          <p>La cita entra en el calendario del comercial con un resumen de la conversación y las preguntas que conviene hacer. El cliente recibe un recordatorio el día antes; el comercial, un aviso 15 minutos antes.</p>
+        </li>
+        <li>
+          <h3>Reseña</h3>
+          <p>Cuando el comercial marca el trabajo como terminado, al día siguiente se pide una reseña en Google. A todos los clientes, sin regalos a cambio, y con un único recordatorio.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="seccion reparto">
+      <h2>Quién decide qué</h2>
+      <div class="columnas">
+        <div class="columna col-ia">
+          <h3>La IA</h3>
+          <ul>
+            <li>Contesta al minuto, a cualquier hora</li>
+            <li>Recoge los datos y los ordena en la ficha</li>
+            <li>Ofrece huecos de la agenda y confirma la cita</li>
+            <li>Recuerda, resume y prepara la visita</li>
+          </ul>
+        </div>
+        <div class="columna col-persona">
+          <h3>Una persona</h3>
+          <ul>
+            <li>Escribe la regla de encaje</li>
+            <li>Da precios, plazos y condiciones</li>
+            <li>Hace la llamada de las 2 horas</li>
+            <li>Mueve citas y marca los trabajos como terminados</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="como" class="seccion">
+      <h2>Cómo está hecho</h2>
+      <p class="texto">La demo de arriba corre entera en tu navegador. El sistema real son tres flujos de n8n que puedes importar, una base de datos en Supabase y el prompt del agente.</p>
+      <table class="pila">
+        <tbody>
+          <tr><th scope="row">Orquestación</th><td>n8n: <a href="n8n/01-captar.json">captar y cualificar</a>, <a href="n8n/02-seguimiento.json">seguimiento</a>, <a href="n8n/03-reunion-resenas.json">reunión y reseñas</a></td></tr>
+          <tr><th scope="row">IA</th><td>Claude por la API de Anthropic. <a href="prompts/agente-cualificacion.md">Prompt del agente</a></td></tr>
+          <tr><th scope="row">WhatsApp</th><td>WhatsApp Business Platform (API oficial de Meta), con plantillas aprobadas para escribir fuera de la ventana de 24 horas</td></tr>
+          <tr><th scope="row">Datos</th><td>Supabase (Postgres) con RLS. <a href="supabase/schema.sql">Esquema</a></td></tr>
+          <tr><th scope="row">Agenda</th><td>Cal.com</td></tr>
+          <tr><th scope="row">Correo</th><td>Brevo, desde un dominio propio</td></tr>
+        </tbody>
+      </table>
+      <p class="texto legal">Lo legal también va dentro: aviso de que es una IA (art. 50 del Reglamento europeo de IA), solo se escribe a quien lo ha pedido y el consentimiento se guarda con texto y fecha (LSSI), baja inmediata y datos mínimos (RGPD).</p>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <p>Proyecto de portfolio. La idea y las cuatro fases siguen la guía pública <a href="https://recursos.skalaia.es/sistema-captacion-leads" rel="noopener">«Sistema de captación de leads con IA»</a> de Skala; la demo, los flujos y el código son implementación propia.</p>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

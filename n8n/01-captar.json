@@ -1,0 +1,1328 @@
+{
+  "name": "Leads IA · 01 Captar y cualificar",
+  "nodes": [
+    {
+      "id": "778c30fb-a20b-4fd0-a3cf-bf9777403beb",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## 01 · Captar y cualificar\nEntra un lead (formulario, WhatsApp o llamada perdida), se crea su ficha y la IA le escribe al momento avisando de que es una IA. Recoge los datos de uno en uno.\n\n**La regla de encaje la aplica el nodo \"Aplicar regla de encaje\" (código escrito por el equipo), no la IA.** Si encaja, se ofrecen dos huecos de la agenda del comercial y se reserva al pulsar uno.\n\nAntes de activar: ejecuta `supabase/schema.sql`, crea las 5 credenciales y rellena el nodo Config.",
+        "width": 700,
+        "height": 300
+      },
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote"
+    },
+    {
+      "id": "08db95ec-b9c1-4255-89f9-f7cd9de69247",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "WhatsApp verificación",
+      "type": "n8n-nodes-base.webhook",
+      "webhookId": "0d056444-a477-4ec9-8f58-e876400bee09",
+      "position": [
+        0,
+        -320
+      ]
+    },
+    {
+      "id": "ee223847-ef06-4e3f-b62b-45337a54a0b3",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.verify_token'] === 'CAMBIA-ESTE-TOKEN' ? $json.query['hub.challenge'] : 'token incorrecto' }}",
+        "options": {}
+      },
+      "name": "Responder verificación",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "position": [
+        280,
+        -320
+      ]
+    },
+    {
+      "id": "c00a216e-4211-481a-af4f-a7697e5d3575",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lead-formulario",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Formulario web",
+      "type": "n8n-nodes-base.webhook",
+      "webhookId": "ca4ebdba-070e-45d5-b441-c2fd5a5a0bb3",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "073d8cad-5a58-44ff-bfe3-cc15459a71aa",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "llamada-perdida",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Llamada perdida",
+      "type": "n8n-nodes-base.webhook",
+      "webhookId": "7ef4b6cb-2e01-4857-97ca-257dd7701f56",
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "id": "10b9993a-4f04-4a32-a849-71594c19c5ef",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "WhatsApp entrante",
+      "type": "n8n-nodes-base.webhook",
+      "webhookId": "7bef7018-a05e-42a6-887b-7e70414bef45",
+      "position": [
+        0,
+        600
+      ]
+    },
+    {
+      "id": "40469b76-62a5-4f96-90fe-1fb7e4125093",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Cambia estos valores por los de tu empresa. Aquí no hay secretos:\n// las claves van en las credenciales de n8n (Supabase, Claude, WhatsApp, Cal.com, Brevo).\nconst CONFIG = {\n  empresa: 'Instalaciones Ejemplo',\n  actividad: 'aerotermia, placas solares y climatización',\n  zona_trabajo: 'Zaragoza y alrededores',\n  supabase_url: 'https://TU-PROYECTO.supabase.co',\n  whatsapp_phone_id: 'TU_PHONE_NUMBER_ID',\n  calcom_event_type_id: 0,\n  comercial: { nombre: 'Laura', email: 'comercial@tu-dominio.es' },\n  remitente: { nombre: 'Instalaciones Ejemplo', email: 'hola@tu-dominio.es' },\n  enlace_agenda: 'https://cal.com/tu-empresa/visita',\n  enlace_resena: 'https://g.page/r/TU_FICHA/review',\n  modelo: 'claude-opus-5-5',\n  // Regla de encaje: la escribe el equipo, no la IA.\n  regla: {\n    servicios: ['aerotermia', 'placas', 'solar', 'fotovolt', 'climatiz', 'aire acondicionado', 'bomba de calor'],\n    municipios: ['zaragoza', 'utebo', 'cuarte', 'cadrete', 'maria de huerva', 'la muela', 'villanueva de gallego', 'zuera', 'alfajarin', 'pastriz', 'la puebla de alfinden'],\n    prefijos_cp: ['500', '501'],\n    plazo_max_meses: 6\n  },\n  mensaje_no_encaja: 'Gracias por contarnos tu proyecto. Ahora mismo no es algo que podamos atender bien, así que preferimos no hacerte perder el tiempo. Si cambia algo, escríbenos cuando quieras.'\n};\n\n    let origen, entrada;\n    if ($('Formulario web').isExecuted) { origen = 'formulario'; entrada = $('Formulario web').first().json.body; }\n    else if ($('Llamada perdida').isExecuted) { origen = 'llamada'; entrada = $('Llamada perdida').first().json.body; }\n    else { origen = 'whatsapp'; entrada = $('WhatsApp entrante').first().json.body; }\n    return [{ json: { config: CONFIG, origen, entrada } }];\n"
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        280,
+        300
+      ]
+    },
+    {
+      "id": "947d44d3-3056-4665-9b9c-58a82594011f",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "b50c9389-3e05-46a6-85de-9829d00ee03e",
+                    "leftValue": "={{ $json.origen }}",
+                    "rightValue": "formulario",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "formulario"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "aa047b93-e26f-4366-a7b1-ceb23e7a9984",
+                    "leftValue": "={{ $json.origen }}",
+                    "rightValue": "llamada",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "llamada"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "3968ac10-88a5-4114-a798-77c2f84c9cc3",
+                    "leftValue": "={{ $json.origen }}",
+                    "rightValue": "whatsapp",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "whatsapp"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "¿Por dónde entra?",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        560,
+        300
+      ]
+    },
+    {
+      "id": "ad1b8413-3a10-432d-aa12-e3d4da4bc07b",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "    const e = $json.entrada || {};\n    const digitos = String(e.telefono || '').replace(/\\D/g, '').replace(/^00/, '');\n    const telefono = digitos.length === 9 ? '34' + digitos : digitos;\n    if (!e.nombre || telefono.length < 11) throw new Error('Formulario incompleto: faltan nombre o teléfono válido');\n    const acepta = [true, 'true', 'on', 'si', 'sí'].includes(e.acepta_contacto);\n    if (!acepta) throw new Error('Sin consentimiento de contacto: no se escribe (LSSI art. 21)');\n    return { json: { lead: {\n      origen: 'formulario', nombre: String(e.nombre).trim().slice(0, 80), telefono,\n      email: e.email ? String(e.email).trim().slice(0, 120) : null,\n      necesita: e.mensaje ? String(e.mensaje).slice(0, 500) : null,\n      estado: 'cualificando', ultimo_msg_nuestro: new Date().toISOString(),\n      consentimiento_texto: e.texto_consentimiento || 'Acepto que me contactéis por WhatsApp o correo sobre mi solicitud',\n      consentimiento_fecha: new Date().toISOString(), consentimiento_canal: 'formulario'\n    } } };\n"
+      },
+      "name": "Validar formulario",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        840,
+        0
+      ]
+    },
+    {
+      "id": "c360ca84-95d6-4d7e-82ab-7e69102aaa99",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "    const e = $json.entrada || {};\n    const telefono = String(e.telefono || e.caller || '').replace(/\\D/g, '').replace(/^00/, '');\n    if (telefono.length < 11) throw new Error('La centralita no envió un teléfono válido');\n    return { json: { lead: {\n      origen: 'llamada_perdida', telefono, estado: 'cualificando', ultimo_msg_nuestro: new Date().toISOString(),\n      consentimiento_texto: 'Llamó por iniciativa propia al teléfono de la empresa',\n      consentimiento_fecha: new Date().toISOString(), consentimiento_canal: 'llamada'\n    } } };\n"
+      },
+      "name": "Preparar llamada perdida",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        840,
+        200
+      ]
+    },
+    {
+      "id": "cf563b30-d014-4903-a8c7-30b675001e52",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads?on_conflict=telefono",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.lead) }}"
+      },
+      "name": "Crear ficha del lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        1120,
+        100
+      ]
+    },
+    {
+      "id": "a18af484-e105-4ef9-914a-99ddf4f76833",
+      "typeVersion": 2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "407ff0ff-db03-44ac-ba4f-ce83cbcbbf80",
+              "leftValue": "={{ $json.estado }}",
+              "rightValue": "baja",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Se le puede escribir?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1400,
+        280
+      ]
+    },
+    {
+      "id": "8da456ec-6364-40c6-ab69-bca957a8fcf8",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.telefono, type: 'template', template: { name: $json.origen === 'llamada_perdida' ? 'llamada_perdida' : 'saludo_ia', language: { code: 'es' }, components: [{ type: 'body', parameters: [{ type: 'text', text: $json.nombre || 'hola' }] }] } }) }}"
+      },
+      "name": "Saludo por WhatsApp (plantilla)",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        1400,
+        100
+      ]
+    },
+    {
+      "id": "da3d5b4d-033a-41dc-83dc-81f8a0ac557e",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/mensajes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $('Crear ficha del lead').item.json.id, rol: 'ia', canal: 'whatsapp', texto: $('Crear ficha del lead').item.json.origen === 'llamada_perdida' ? 'Hola, hemos visto tu llamada. Soy el asistente de IA de ' + $('Config').first().json.config.empresa + '. ¿En qué te podemos ayudar?' : 'Hola ' + ($('Crear ficha del lead').item.json.nombre || '') + ', soy el asistente de IA de ' + $('Config').first().json.config.empresa + '. Te hago un par de preguntas rápidas y un comercial te atiende. ¿Qué instalación tienes en mente?' }) }}"
+      },
+      "name": "Guardar saludo",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        1680,
+        100
+      ]
+    },
+    {
+      "id": "b8ae9df3-504f-488e-8a92-74b28be3f5fb",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "    const value = $json.entrada?.entry?.[0]?.changes?.[0]?.value;\n    const m = value?.messages?.[0];\n    if (!m) return []; // avisos de entrega o lectura: nada que hacer\n    const nombre = value?.contacts?.[0]?.profile?.name || null;\n    let texto = '';\n    let boton_id = null;\n    if (m.type === 'text') texto = m.text.body;\n    else if (m.type === 'interactive') {\n      const r = m.interactive.button_reply || m.interactive.list_reply;\n      texto = r?.title || '';\n      boton_id = r?.id || null;\n    } else if (m.type === 'button') texto = m.button?.text || '';\n    else texto = '[' + m.type + ' sin texto]';\n    return [{ json: { telefono: m.from, nombre, texto: texto.slice(0, 2000), boton_id, wa_id: m.id || null } }];\n"
+      },
+      "name": "Leer mensaje de WhatsApp",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        840,
+        600
+      ]
+    },
+    {
+      "id": "4929ad37-175b-4b68-97a0-ec58ba249e71",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/rpc/registrar_mensaje_entrante",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ p_telefono: $json.telefono, p_texto: $json.texto, p_nombre: $json.nombre, p_wa_id: $json.wa_id }) }}"
+      },
+      "name": "Registrar mensaje entrante",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        1120,
+        600
+      ]
+    },
+    {
+      "id": "99058c64-3b9d-4d71-acfb-8347a9fb1cf2",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "    const lead = $json;\n    const mensaje = $('Leer mensaje de WhatsApp').item.json;\n    let accion = 'comercial';\n    // Sin lead: Meta reenvió un mensaje que ya estaba guardado. No se contesta dos veces.\n    if (!lead || !lead.id) accion = 'ignorar';\n    else if (lead.estado === 'baja') accion = 'ignorar';\n    else if (mensaje.boton_id && mensaje.boton_id.startsWith('hueco_')) accion = 'reservar';\n    else if (['nuevo', 'cualificando'].includes(lead.estado)) accion = 'agente';\n    return { json: { accion, lead, mensaje } };\n"
+      },
+      "name": "Decidir qué hacer",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1400,
+        600
+      ]
+    },
+    {
+      "id": "3281308b-21ab-4b54-9293-6492c3a54f37",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "c71c8906-e0b4-4e87-be01-3e01866860bd",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "agente",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "agente"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "6efba3c0-5472-4ad3-aaaa-40759331af3a",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "reservar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "reservar"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "35dcd048-1a69-4c4e-bde2-c180f9d6ec7c",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "comercial",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "comercial"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "¿Acción?",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        1680,
+        600
+      ]
+    },
+    {
+      "id": "4cd0de37-6f29-4727-9503-d577377cb717",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/mensajes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "lead_id",
+              "value": "=eq.{{ $json.lead.id }}"
+            },
+            {
+              "name": "order",
+              "value": "creado.asc"
+            },
+            {
+              "name": "limit",
+              "value": "40"
+            },
+            {
+              "name": "select",
+              "value": "rol,texto"
+            }
+          ]
+        }
+      },
+      "name": "Leer conversación",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "alwaysOutputData": true,
+      "position": [
+        1960,
+        400
+      ]
+    },
+    {
+      "id": "2172d4b2-99d4-47f0-b2a5-efae427a19f0",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "    const cfg = $('Config').first().json.config;\n    const lead = $('Decidir qué hacer').first().json.lead;\n    const historial = $input.all().map((i) => i.json).filter((m) => m && m.texto);\n    const system = [\n      'Eres el asistente de IA de ' + cfg.empresa + ', una empresa de ' + cfg.actividad + ' en ' + cfg.zona_trabajo + '.',\n      'Hablas por WhatsApp con una persona que ha pedido información. Escribe en español, en tono cercano y breve: frases cortas y sin tecnicismos.',\n      '',\n      'Tu trabajo:',\n      '1. Si aún no lo has hecho, di claramente que eres un asistente de IA y que un comercial de verdad se encarga del resto.',\n      '2. Recoge estos datos haciendo UNA sola pregunta por mensaje, en este orden, y salta los que ya sepas: necesita (qué quiere hacer), cuando (para cuándo), zona (municipio o código postal de la obra), presupuesto (solo si lo sabe; no insistas).',\n      '3. Si te preguntan por precios, plazos de obra o condiciones, responde que eso lo concreta el comercial en la visita. No des cifras nunca.',\n      '4. No decidas tú si el cliente encaja. Cuando tengas los datos, di que lo revisas y vuelves enseguida.',\n      '5. Si la persona pide que no le escribáis más, responde con una disculpa breve y marca baja = true.',\n      '',\n      'Al final de CADA respuesta añade, en una línea aparte, un bloque así (JSON válido):',\n      '<datos>{\"nombre\": null, \"empresa\": null, \"necesita\": null, \"cuando\": null, \"plazo_meses\": null, \"zona\": null, \"presupuesto\": null, \"completo\": false, \"baja\": false}</datos>',\n      'Rellena lo que sepas; null lo que falte. plazo_meses es tu estimación en meses de \"cuando\". \"completo\" es true solo con necesita, cuando y zona. El cliente solo ve el texto que va antes de <datos>.',\n      '',\n      'Lo que ya sabemos de esta persona: ' + JSON.stringify({ nombre: lead.nombre, necesita: lead.necesita, cuando: lead.cuando, zona: lead.zona, presupuesto: lead.presupuesto })\n    ].join('\\n');\n\n    // Claude espera turnos alternos que empiecen por \"user\"\n    const messages = [];\n    for (const m of historial) {\n      const role = m.rol === 'cliente' ? 'user' : 'assistant';\n      const last = messages[messages.length - 1];\n      if (last && last.role === role) last.content += '\\n' + m.texto;\n      else messages.push({ role, content: m.texto });\n    }\n    if (!messages.length || messages[0].role !== 'user') {\n      messages.unshift({ role: 'user', content: '(La persona pidió información por ' + (lead.origen || 'la web') + '.)' });\n    }\n    if (messages[messages.length - 1].role !== 'user') {\n      messages.push({ role: 'user', content: '(Sin mensaje nuevo; continúa la conversación.)' });\n    }\n    return [{ json: { peticion: { model: cfg.modelo, max_tokens: 2000, output_config: { effort: 'low' }, fallbacks: 'default', system, messages } } }];\n"
+      },
+      "name": "Preparar petición a Claude",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2240,
+        400
+      ]
+    },
+    {
+      "id": "c6e561bd-427b-4171-ae2b-12261c81b47b",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.peticion) }}"
+      },
+      "name": "Llamar a Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Claude API (x-api-key)"
+        }
+      },
+      "position": [
+        2520,
+        400
+      ]
+    },
+    {
+      "id": "9bda2ee1-224d-453e-8087-d9e2bcda3059",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "function leerClaude(r, respaldo) {\n  if (!r || r.stop_reason === 'refusal') return { texto: respaldo, datos: {} };\n  const todo = (r.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\\n');\n  let datos = {};\n  const m = todo.match(/<datos>([\\s\\S]*?)<\\/datos>/);\n  if (m) { try { datos = JSON.parse(m[1]); } catch (e) { datos = {}; } }\n  if (!datos || typeof datos !== 'object' || Array.isArray(datos)) datos = {};\n  const texto = todo.replace(/<datos>[\\s\\S]*?<\\/datos>/, '').trim();\n  return { texto: texto || respaldo, datos };\n}\n    const cfg = $('Config').first().json.config;\n    const lead = $('Decidir qué hacer').first().json.lead;\n    let { texto, datos } = leerClaude($json, 'Gracias por escribir. Un compañero revisa tu mensaje y te contesta en breve.');\n    const datosOriginales = datos;\n    // La IA puede devolver el plazo como \"3\", \"3-6\", \"1,5\" o \"pronto\": nos quedamos con un número o null\n    const plazo = parseFloat(String(datos.plazo_meses ?? '').replace(',', '.'));\n    datos = { ...datos, plazo_meses: Number.isFinite(plazo) ? plazo : null };\n    const comoTexto = (v) => (v == null ? null : typeof v === 'object' ? JSON.stringify(v) : String(v));\n\n    const limpiar = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');\n    let decision = 'seguir';\n    let motivo = null;\n    if (datos.baja) decision = 'baja';\n    else if (datos.completo) {\n      const reg = cfg.regla;\n      const necesita = limpiar(datos.necesita);\n      const zona = limpiar(datos.zona);\n      const cp = (zona.match(/\\b\\d{5}\\b/) || [])[0];\n      const okServicio = reg.servicios.some((s) => necesita.includes(s));\n      const okZona = reg.municipios.some((z) => zona.includes(z)) || Boolean(cp && reg.prefijos_cp.some((p) => cp.startsWith(p)));\n      const okPlazo = datos.plazo_meses == null || Number(datos.plazo_meses) <= reg.plazo_max_meses;\n      if (okServicio && okZona && okPlazo) decision = 'encaja';\n      else {\n        decision = 'no_encaja';\n        motivo = [!okServicio && 'servicio', !okZona && 'zona', !okPlazo && 'plazo'].filter(Boolean).join(', ');\n        texto = cfg.mensaje_no_encaja;\n      }\n    }\n    const estado = { seguir: 'cualificando', encaja: 'cualificando', no_encaja: 'no_encaja', baja: 'baja' }[decision];\n    const cambios = { estado, ultimo_msg_nuestro: new Date().toISOString(), motivo_no_encaja: motivo, datos_ia: datosOriginales };\n    for (const k of ['nombre', 'empresa', 'necesita', 'cuando', 'zona', 'presupuesto']) {\n      const v = comoTexto(datos[k]);\n      if (v != null && v.trim() !== '') cambios[k] = v;\n    }\n    if (datos.plazo_meses != null) cambios.plazo_meses = datos.plazo_meses;\n    return [{ json: { lead_id: lead.id, telefono: lead.telefono, email: lead.email, nombre: cambios.nombre || lead.nombre, texto, decision, cambios } }];\n"
+      },
+      "name": "Aplicar regla de encaje",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2800,
+        400
+      ]
+    },
+    {
+      "id": "74acf2a4-62f3-49f2-bb39-bb3334d7717e",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.telefono, type: 'text', text: { body: $json.texto } }) }}"
+      },
+      "name": "Responder por WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        3080,
+        400
+      ]
+    },
+    {
+      "id": "2b22f580-9cd8-4ea2-b8e9-32b176d94735",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads?id=eq.{{ $('Aplicar regla de encaje').item.json.lead_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Aplicar regla de encaje').item.json.cambios) }}"
+      },
+      "name": "Actualizar ficha",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        3360,
+        400
+      ]
+    },
+    {
+      "id": "dde38b33-114c-4a93-b177-c04d12fe2ab3",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/mensajes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $('Aplicar regla de encaje').item.json.lead_id, rol: 'ia', canal: 'whatsapp', texto: $('Aplicar regla de encaje').item.json.texto }) }}"
+      },
+      "name": "Guardar respuesta de la IA",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        3640,
+        400
+      ]
+    },
+    {
+      "id": "4fcb813f-2734-46fc-aeed-e6c85705076c",
+      "typeVersion": 2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "d3223d42-5597-44f7-87f6-e271903a659c",
+              "leftValue": "={{ $('Aplicar regla de encaje').item.json.decision }}",
+              "rightValue": "encaja",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Encaja?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        3920,
+        400
+      ]
+    },
+    {
+      "id": "3d5f3abc-2da0-461b-89a5-0905dc6c2e4a",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.cal.com/v2/slots",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "cal-api-version",
+              "value": "2024-09-04"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "eventTypeId",
+              "value": "={{ $('Config').first().json.config.calcom_event_type_id }}"
+            },
+            {
+              "name": "start",
+              "value": "={{ $now.plus({ hours: 20 }).toISO() }}"
+            },
+            {
+              "name": "end",
+              "value": "={{ $now.plus({ days: 7 }).toISO() }}"
+            },
+            {
+              "name": "timeZone",
+              "value": "Europe/Madrid"
+            }
+          ]
+        }
+      },
+      "name": "Pedir huecos a Cal.com",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Cal.com (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        4200,
+        400
+      ]
+    },
+    {
+      "id": "ae2cc32a-0dd4-4322-82b1-e61133a91b60",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "    const lead = $('Aplicar regla de encaje').first().json;\n    const todos = Object.values($json.data || {}).flat().map((s) => s.start || s.time).filter(Boolean).sort();\n    // Uno lo antes posible y otro en un día distinto, para que la elección sea real\n    const primero = todos[0];\n    const segundo = todos.find((t) => t.slice(0, 10) !== String(primero).slice(0, 10)) || todos[1];\n    const elegidos = [primero, segundo].filter(Boolean);\n    if (!elegidos.length) {\n      return [{ json: { mensaje: { messaging_product: 'whatsapp', to: lead.telefono, type: 'text', text: { body: 'Encaja con lo que hacemos. Esta semana la agenda está completa, así que el comercial te llama para buscar un hueco.' } } } }];\n    }\n    const fmt = (iso) => new Date(iso).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });\n    return [{ json: { mensaje: {\n      messaging_product: 'whatsapp', to: lead.telefono, type: 'interactive',\n      interactive: {\n        type: 'button',\n        body: { text: 'Lo que nos cuentas encaja con lo que hacemos. ¿Te viene bien alguna de estas horas para que el comercial vaya a verlo?' },\n        action: { buttons: elegidos.map((iso) => ({ type: 'reply', reply: { id: 'hueco_' + iso, title: fmt(iso).slice(0, 20) } })) }\n      }\n    } } }];\n"
+      },
+      "name": "Elegir dos huecos",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        4480,
+        400
+      ]
+    },
+    {
+      "id": "3f6ae617-85f3-4ccb-a3d8-158a3f00b83f",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.mensaje) }}"
+      },
+      "name": "Ofrecer huecos",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        4760,
+        400
+      ]
+    },
+    {
+      "id": "94b4dcda-8051-46be-9e53-f383adaeab1e",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.cal.com/v2/bookings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "cal-api-version",
+              "value": "2024-08-13"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ start: $json.mensaje.boton_id.replace('hueco_', ''), eventTypeId: $('Config').first().json.config.calcom_event_type_id, attendee: { name: $json.lead.nombre || 'Cliente', email: $json.lead.email || ($json.lead.telefono + '@sin-email.invalid'), phoneNumber: '+' + $json.lead.telefono, timeZone: 'Europe/Madrid', language: 'es' }, metadata: { lead_id: $json.lead.id } }) }}"
+      },
+      "name": "Reservar en Cal.com",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Cal.com (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        1960,
+        720
+      ]
+    },
+    {
+      "id": "d33c9abc-9eb2-42a0-8a22-2b6740d62b33",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Decidir qué hacer').item.json.lead.telefono, type: 'text', text: { body: 'Hecho: cita confirmada para el ' + new Date($json.data.start).toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }) + '. ' + $('Config').first().json.config.comercial.nombre + ' irá a verlo. El día antes te lo recordamos.' } }) }}"
+      },
+      "name": "Confirmar cita por WhatsApp",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        2240,
+        720
+      ]
+    },
+    {
+      "id": "20a60e3a-f8ab-4d9a-96db-22a2086359f8",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads?id=eq.{{ $('Decidir qué hacer').item.json.lead.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ estado: 'cita', cita_inicio: $('Reservar en Cal.com').item.json.data.start, cita_id_externo: $('Reservar en Cal.com').item.json.data.uid, ultimo_msg_nuestro: $now.toISO() }) }}"
+      },
+      "name": "Marcar cita en la ficha",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        2520,
+        720
+      ]
+    },
+    {
+      "id": "67b80bc7-437a-41d8-ac38-75a32b70951d",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: $('Config').first().json.config.remitente.nombre, email: $('Config').first().json.config.remitente.email }, to: [{ email: $('Config').first().json.config.comercial.email }], subject: 'Mensaje de ' + ($json.lead.nombre || $json.lead.telefono) + ' (' + $json.lead.estado + ')', htmlContent: '<p>Ha escrito un contacto que ya no está en la fase de la IA.</p><p><b>Mensaje:</b> ' + $json.mensaje.texto.replace(/</g, '&lt;') + '</p><p>Teléfono: +' + $json.lead.telefono + '</p>' }) }}"
+      },
+      "name": "Avisar al comercial",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Brevo (api-key)"
+        }
+      },
+      "position": [
+        1960,
+        919.9999999999999
+      ]
+    }
+  ],
+  "connections": {
+    "WhatsApp verificación": {
+      "main": [
+        [
+          {
+            "node": "Responder verificación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formulario web": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Llamada perdida": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp entrante": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "¿Por dónde entra?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Por dónde entra?": {
+      "main": [
+        [
+          {
+            "node": "Validar formulario",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar llamada perdida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leer mensaje de WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar formulario": {
+      "main": [
+        [
+          {
+            "node": "Crear ficha del lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar llamada perdida": {
+      "main": [
+        [
+          {
+            "node": "Crear ficha del lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crear ficha del lead": {
+      "main": [
+        [
+          {
+            "node": "¿Se le puede escribir?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Se le puede escribir?": {
+      "main": [
+        [
+          {
+            "node": "Saludo por WhatsApp (plantilla)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Saludo por WhatsApp (plantilla)": {
+      "main": [
+        [
+          {
+            "node": "Guardar saludo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer mensaje de WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Registrar mensaje entrante",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar mensaje entrante": {
+      "main": [
+        [
+          {
+            "node": "Decidir qué hacer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decidir qué hacer": {
+      "main": [
+        [
+          {
+            "node": "¿Acción?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Acción?": {
+      "main": [
+        [
+          {
+            "node": "Leer conversación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reservar en Cal.com",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Avisar al comercial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer conversación": {
+      "main": [
+        [
+          {
+            "node": "Preparar petición a Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar petición a Claude": {
+      "main": [
+        [
+          {
+            "node": "Llamar a Claude",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Llamar a Claude": {
+      "main": [
+        [
+          {
+            "node": "Aplicar regla de encaje",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aplicar regla de encaje": {
+      "main": [
+        [
+          {
+            "node": "Responder por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder por WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Actualizar ficha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Actualizar ficha": {
+      "main": [
+        [
+          {
+            "node": "Guardar respuesta de la IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar respuesta de la IA": {
+      "main": [
+        [
+          {
+            "node": "¿Encaja?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Encaja?": {
+      "main": [
+        [
+          {
+            "node": "Pedir huecos a Cal.com",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir huecos a Cal.com": {
+      "main": [
+        [
+          {
+            "node": "Elegir dos huecos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Elegir dos huecos": {
+      "main": [
+        [
+          {
+            "node": "Ofrecer huecos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reservar en Cal.com": {
+      "main": [
+        [
+          {
+            "node": "Confirmar cita por WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confirmar cita por WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Marcar cita en la ficha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  }
+}

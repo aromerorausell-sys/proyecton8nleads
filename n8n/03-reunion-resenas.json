@@ -1,0 +1,1020 @@
+{
+  "name": "Leads IA · 03 Reunión y reseñas",
+  "nodes": [
+    {
+      "id": "bbfca507-c15e-4877-893f-8d4b061da40b",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## 03 · Reunión y reseñas\n**Reunión:** cuando Cal.com confirma la cita, la IA resume la conversación en la ficha y prepara al comercial (preguntas, dudas previsibles). Recordatorio al cliente el día antes y aviso al comercial 15 minutos antes.\n\n**Reseñas:** cuando el comercial marca el trabajo como terminado (webhook desde su panel o CRM), al día siguiente se pide reseña en Google. Si no la deja, un único recordatorio a los 4 días. Se pide a todos los clientes y sin incentivos.",
+        "width": 680,
+        "height": 280
+      },
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote"
+    },
+    {
+      "id": "45616e91-cc96-4f22-b42a-7f524dc568ce",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cita-confirmada",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Cita confirmada (Cal.com)",
+      "type": "n8n-nodes-base.webhook",
+      "webhookId": "fdef46fe-c5e8-4fa4-8242-0494bda21fcd",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "c3bac564-861b-4735-a3df-31c3f479b0fc",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Cambia estos valores por los de tu empresa. Aquí no hay secretos:\n// las claves van en las credenciales de n8n (Supabase, Claude, WhatsApp, Cal.com, Brevo).\nconst CONFIG = {\n  empresa: 'Instalaciones Ejemplo',\n  actividad: 'aerotermia, placas solares y climatización',\n  zona_trabajo: 'Zaragoza y alrededores',\n  supabase_url: 'https://TU-PROYECTO.supabase.co',\n  whatsapp_phone_id: 'TU_PHONE_NUMBER_ID',\n  calcom_event_type_id: 0,\n  comercial: { nombre: 'Laura', email: 'comercial@tu-dominio.es' },\n  remitente: { nombre: 'Instalaciones Ejemplo', email: 'hola@tu-dominio.es' },\n  enlace_agenda: 'https://cal.com/tu-empresa/visita',\n  enlace_resena: 'https://g.page/r/TU_FICHA/review',\n  modelo: 'claude-opus-5-5',\n  // Regla de encaje: la escribe el equipo, no la IA.\n  regla: {\n    servicios: ['aerotermia', 'placas', 'solar', 'fotovolt', 'climatiz', 'aire acondicionado', 'bomba de calor'],\n    municipios: ['zaragoza', 'utebo', 'cuarte', 'cadrete', 'maria de huerva', 'la muela', 'villanueva de gallego', 'zuera', 'alfajarin', 'pastriz', 'la puebla de alfinden'],\n    prefijos_cp: ['500', '501'],\n    plazo_max_meses: 6\n  },\n  mensaje_no_encaja: 'Gracias por contarnos tu proyecto. Ahora mismo no es algo que podamos atender bien, así que preferimos no hacerte perder el tiempo. Si cambia algo, escríbenos cuando quieras.'\n};\n\n    let origen, entrada;\n    if ($('Cita confirmada (Cal.com)').isExecuted) { origen = 'cita'; entrada = $('Cita confirmada (Cal.com)').first().json.body; }\n    else { origen = 'terminado'; entrada = $('Trabajo terminado').first().json.body; }\n    return [{ json: { config: CONFIG, origen, entrada } }];\n"
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        280,
+        200
+      ]
+    },
+    {
+      "id": "d5f13066-14ca-46ae-bc30-bb0065aa4f66",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trabajo-terminado",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "name": "Trabajo terminado",
+      "type": "n8n-nodes-base.webhook",
+      "webhookId": "98de9b69-8564-46dd-a6a8-255fcc86e517",
+      "position": [
+        0,
+        400
+      ]
+    },
+    {
+      "id": "2153e063-e5fe-4d9c-bf6f-4a83993ad8e1",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "2f8ff8b2-6785-4cbe-9af4-06b7009c9527",
+                    "leftValue": "={{ $json.origen }}",
+                    "rightValue": "cita",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cita"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "86849f9a-87b0-4602-a7d3-d99639bae4dc",
+                    "leftValue": "={{ $json.origen }}",
+                    "rightValue": "terminado",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "terminado"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "¿Qué ha pasado?",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        560,
+        200
+      ]
+    },
+    {
+      "id": "9c2d0470-ec8c-4f08-8147-b5d4a1f702af",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "    const p = $json.entrada?.payload || {};\n    if (!p.uid && !p.metadata?.lead_id) throw new Error('Cal.com no envió uid ni lead_id');\n    return { json: { uid: p.uid, lead_id: p.metadata?.lead_id || null, inicio: p.startTime } };\n"
+      },
+      "name": "Leer datos de la cita",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        840,
+        0
+      ]
+    },
+    {
+      "id": "55f185d1-78cf-45c0-ada6-6088b2b507bd",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "or",
+              "value": "=(cita_id_externo.eq.{{ $json.uid }},id.eq.{{ $json.lead_id || \"00000000-0000-0000-0000-000000000000\" }})"
+            },
+            {
+              "name": "limit",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "name": "Buscar lead de la cita",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "id": "b35989b7-0cf1-4887-91a0-03ca9717732c",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/mensajes",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "lead_id",
+              "value": "=eq.{{ $json.id }}"
+            },
+            {
+              "name": "order",
+              "value": "creado.asc"
+            },
+            {
+              "name": "select",
+              "value": "rol,texto"
+            }
+          ]
+        }
+      },
+      "name": "Leer conversación",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "alwaysOutputData": true,
+      "position": [
+        1400,
+        0
+      ]
+    },
+    {
+      "id": "7973096d-5e9d-468a-bf54-d4d9f3159cfd",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "    const cfg = $('Config').first().json.config;\n    const lead = $('Buscar lead de la cita').first().json;\n    const conversacion = $input.all().map((i) => i.json).filter((m) => m && m.texto).map((m) => (m.rol === 'cliente' ? 'Cliente: ' : 'Empresa: ') + m.texto).join('\\n');\n    const system = 'Preparas a un comercial de ' + cfg.empresa + ' (' + cfg.actividad + ') para una visita. Escribe en español, claro y breve. Responde exactamente con dos bloques: <resumen>3-5 líneas con lo que necesita el cliente, plazo, zona y presupuesto si lo dijo</resumen> y <preparacion>lista de 3-5 preguntas para la visita y 2-3 dudas que probablemente planteará, en guiones</preparacion>. No inventes datos que no estén en la conversación.';\n    const user = 'Ficha: ' + JSON.stringify({ nombre: lead.nombre, empresa: lead.empresa, necesita: lead.necesita, cuando: lead.cuando, zona: lead.zona, presupuesto: lead.presupuesto }) + '\\n\\nConversación:\\n' + (conversacion || '(sin mensajes)');\n    return [{ json: { peticion: { model: cfg.modelo, max_tokens: 2000, output_config: { effort: 'low' }, fallbacks: 'default', system, messages: [{ role: 'user', content: user }] } } }];\n"
+      },
+      "name": "Preparar resumen",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "id": "92fdcc79-6951-40a4-a54b-76dd2f11f526",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.peticion) }}"
+      },
+      "name": "Claude: resumen y preparación",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Claude API (x-api-key)"
+        }
+      },
+      "position": [
+        1960,
+        0
+      ]
+    },
+    {
+      "id": "4c34f08c-c876-414d-aebe-f8f353568d18",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "    const lead = $('Buscar lead de la cita').first().json;\n    const r = $json;\n    const texto = r.stop_reason === 'refusal' ? '' : (r.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\\n');\n    const saca = (tag) => (texto.match(new RegExp('<' + tag + '>([\\\\s\\\\S]*?)</' + tag + '>')) || [])[1]?.trim() || null;\n    return [{ json: { lead, resumen: saca('resumen') || 'Resumen no disponible: revisa la conversación en la ficha.', preparacion: saca('preparacion') || '' } }];\n"
+      },
+      "name": "Separar resumen y preparación",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        2240,
+        0
+      ]
+    },
+    {
+      "id": "7df3865f-2492-41fc-9246-aba26589ba23",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads?id=eq.{{ $json.lead.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ resumen_ia: $json.resumen, preparacion_comercial: $json.preparacion }) }}"
+      },
+      "name": "Guardar resumen en la ficha",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        2520,
+        0
+      ]
+    },
+    {
+      "id": "bc038414-21e6-431e-8afd-b6ad364f5011",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: $('Config').first().json.config.remitente.nombre, email: $('Config').first().json.config.remitente.email }, to: [{ email: $('Config').first().json.config.comercial.email }], subject: 'Visita: ' + ($('Separar resumen y preparación').item.json.lead.nombre || $('Separar resumen y preparación').item.json.lead.telefono) + ' · ' + new Date($('Separar resumen y preparación').item.json.lead.cita_inicio).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }), htmlContent: '<h3>Resumen</h3><p>' + String($('Separar resumen y preparación').item.json.resumen).replace(/</g, '&lt;').replace(/\\n/g, '<br>') + '</p><h3>Para la visita</h3><p>' + String($('Separar resumen y preparación').item.json.preparacion).replace(/</g, '&lt;').replace(/\\n/g, '<br>') + '</p><p>Teléfono: +' + $('Separar resumen y preparación').item.json.lead.telefono + '</p>' }) }}"
+      },
+      "name": "Enviar preparación al comercial",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Brevo (api-key)"
+        }
+      },
+      "position": [
+        2800,
+        0
+      ]
+    },
+    {
+      "id": "1e5bce91-3982-43d4-a48a-c571ae8c462f",
+      "typeVersion": 2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "8e723671-5e56-4e43-9889-85e3e400f690",
+              "leftValue": "={{ new Date($('Separar resumen y preparación').item.json.lead.cita_inicio).getTime() - Date.now() > 26 * 3600 * 1000 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Falta más de un día?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        3080,
+        0
+      ]
+    },
+    {
+      "id": "434c96e6-a3f6-4664-9a43-395f84a9c0ee",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ new Date(new Date($('Separar resumen y preparación').item.json.lead.cita_inicio).getTime() - 24 * 3600 * 1000).toISOString() }}"
+      },
+      "name": "Esperar al día antes",
+      "type": "n8n-nodes-base.wait",
+      "webhookId": "8f4f3a72-c828-40e3-8103-abc3aa432e26",
+      "position": [
+        3360,
+        -120
+      ]
+    },
+    {
+      "id": "20cb24ea-8b1e-4d81-a446-30b7bf784210",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Separar resumen y preparación').item.json.lead.telefono, type: 'template', template: { name: 'recordatorio_cita', language: { code: 'es' }, components: [{ type: 'body', parameters: [{ type: 'text', text: $('Separar resumen y preparación').item.json.lead.nombre || 'hola' }] }] } }) }}"
+      },
+      "name": "Recordatorio al cliente (plantilla)",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        3640,
+        -120
+      ]
+    },
+    {
+      "id": "f9a3c687-7657-4629-b8c4-571cd63e4e6c",
+      "typeVersion": 1.1,
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ new Date(new Date($('Separar resumen y preparación').item.json.lead.cita_inicio).getTime() - 15 * 60 * 1000).toISOString() }}"
+      },
+      "name": "Esperar a 15 min antes",
+      "type": "n8n-nodes-base.wait",
+      "webhookId": "82697d1b-60e5-496b-bf4f-1bdd31b2b7ee",
+      "position": [
+        3920,
+        0
+      ]
+    },
+    {
+      "id": "bb108ecd-35f3-414a-bd22-2b11e501ce0c",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: $('Config').first().json.config.remitente.nombre, email: $('Config').first().json.config.remitente.email }, to: [{ email: $('Config').first().json.config.comercial.email }], subject: 'En 15 minutos: ' + ($('Separar resumen y preparación').item.json.lead.nombre || $('Separar resumen y preparación').item.json.lead.telefono), htmlContent: '<p>' + String($('Separar resumen y preparación').item.json.resumen).replace(/</g, '&lt;').replace(/\\n/g, '<br>') + '</p>' }) }}"
+      },
+      "name": "Aviso 15 min al comercial",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Brevo (api-key)"
+        }
+      },
+      "position": [
+        4200,
+        0
+      ]
+    },
+    {
+      "id": "bb646b73-cb28-4bee-a9d2-8b634aad3687",
+      "typeVersion": 2,
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "    const id = $json.entrada?.lead_id;\n    if (!/^[0-9a-f-]{36}$/i.test(String(id || ''))) throw new Error('Falta lead_id válido en el aviso de trabajo terminado');\n    return { json: { lead_id: id } };\n"
+      },
+      "name": "Validar trabajo terminado",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        840,
+        400
+      ]
+    },
+    {
+      "id": "e467f805-4848-4e72-9f1b-f5d1f0cfcddc",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads?id=eq.{{ $json.lead_id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ estado: 'terminado', terminado_en: $now.toISO() }) }}"
+      },
+      "name": "Marcar terminado",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        1120,
+        400
+      ]
+    },
+    {
+      "id": "ebe03a56-14b9-44aa-a433-69b71c04b83a",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 1,
+        "unit": "days"
+      },
+      "name": "Esperar al día siguiente",
+      "type": "n8n-nodes-base.wait",
+      "webhookId": "55a289ea-7b4b-4b29-bcdd-336b84e24f56",
+      "position": [
+        1400,
+        400
+      ]
+    },
+    {
+      "id": "77b1988d-d755-4166-b410-d14bae1a5f07",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $('Marcar terminado').item.json.telefono, type: 'text', text: { body: 'Hola ' + ($('Marcar terminado').item.json.nombre || '') + ', gracias por confiar en ' + $('Config').first().json.config.empresa + '. Si te ha gustado el trabajo, nos ayuda mucho una reseña en Google: ' + $('Config').first().json.config.enlace_resena } }) }}"
+      },
+      "name": "Pedir reseña",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        1680,
+        400
+      ]
+    },
+    {
+      "id": "7b377ee9-6d91-4583-8722-5bd433910ba3",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads?id=eq.{{ $('Marcar terminado').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ estado: 'cliente', resena_pedida_en: $now.toISO() }) }}"
+      },
+      "name": "Anotar reseña pedida",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        1960,
+        400
+      ]
+    },
+    {
+      "id": "135fd0cc-48d8-4d50-98b8-cbe5c8bedf52",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 4,
+        "unit": "days"
+      },
+      "name": "Esperar 4 días",
+      "type": "n8n-nodes-base.wait",
+      "webhookId": "8302bdda-e728-4729-b21f-6b98fec2ba09",
+      "position": [
+        2240,
+        400
+      ]
+    },
+    {
+      "id": "792d1ffa-bf3b-4ae5-b8ef-c2dafd7b07b6",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "id",
+              "value": "=eq.{{ $('Marcar terminado').item.json.id }}"
+            },
+            {
+              "name": "select",
+              "value": "id,nombre,telefono,resena_dejada"
+            }
+          ]
+        }
+      },
+      "name": "Comprobar reseña",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        2520,
+        400
+      ]
+    },
+    {
+      "id": "d84b3c1a-ed07-40ee-8bf8-e285f2f5eb8b",
+      "typeVersion": 2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "aceabae3-e8fc-4cba-b650-590f1583ffc9",
+              "leftValue": "={{ $json.resena_dejada }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Ya dejó la reseña?",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        2800,
+        400
+      ]
+    },
+    {
+      "id": "5cc51f85-28bc-4b4c-83c7-e468fc828795",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.telefono, type: 'text', text: { body: 'Hola ' + ($json.nombre || '') + ', solo te lo recordamos una vez: si tienes un minuto, tu opinión en Google nos ayuda mucho. ' + $('Config').first().json.config.enlace_resena + ' ¡Gracias!' } }) }}"
+      },
+      "name": "Recordatorio de reseña",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        3080,
+        480
+      ]
+    }
+  ],
+  "connections": {
+    "Cita confirmada (Cal.com)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trabajo terminado": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "¿Qué ha pasado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Qué ha pasado?": {
+      "main": [
+        [
+          {
+            "node": "Leer datos de la cita",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Validar trabajo terminado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer datos de la cita": {
+      "main": [
+        [
+          {
+            "node": "Buscar lead de la cita",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar lead de la cita": {
+      "main": [
+        [
+          {
+            "node": "Leer conversación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer conversación": {
+      "main": [
+        [
+          {
+            "node": "Preparar resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar resumen": {
+      "main": [
+        [
+          {
+            "node": "Claude: resumen y preparación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: resumen y preparación": {
+      "main": [
+        [
+          {
+            "node": "Separar resumen y preparación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar resumen y preparación": {
+      "main": [
+        [
+          {
+            "node": "Guardar resumen en la ficha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar resumen en la ficha": {
+      "main": [
+        [
+          {
+            "node": "Enviar preparación al comercial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar preparación al comercial": {
+      "main": [
+        [
+          {
+            "node": "¿Falta más de un día?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Falta más de un día?": {
+      "main": [
+        [
+          {
+            "node": "Esperar al día antes",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Esperar a 15 min antes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar al día antes": {
+      "main": [
+        [
+          {
+            "node": "Recordatorio al cliente (plantilla)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recordatorio al cliente (plantilla)": {
+      "main": [
+        [
+          {
+            "node": "Esperar a 15 min antes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar a 15 min antes": {
+      "main": [
+        [
+          {
+            "node": "Aviso 15 min al comercial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar trabajo terminado": {
+      "main": [
+        [
+          {
+            "node": "Marcar terminado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar terminado": {
+      "main": [
+        [
+          {
+            "node": "Esperar al día siguiente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar al día siguiente": {
+      "main": [
+        [
+          {
+            "node": "Pedir reseña",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir reseña": {
+      "main": [
+        [
+          {
+            "node": "Anotar reseña pedida",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anotar reseña pedida": {
+      "main": [
+        [
+          {
+            "node": "Esperar 4 días",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Esperar 4 días": {
+      "main": [
+        [
+          {
+            "node": "Comprobar reseña",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comprobar reseña": {
+      "main": [
+        [
+          {
+            "node": "¿Ya dejó la reseña?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Ya dejó la reseña?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Recordatorio de reseña",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  }
+}

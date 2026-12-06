@@ -1,0 +1,770 @@
+{
+  "name": "Leads IA · 02 Seguimiento",
+  "nodes": [
+    {
+      "id": "4e5d7048-d763-407b-a245-f6bea3cfdcab",
+      "typeVersion": 1,
+      "parameters": {
+        "content": "## 02 · Seguimiento\nCada 15 minutos revisa a quién se le ha quedado la conversación a medias **sin cita**:\n- 2 h: aviso al comercial para que **llame una persona** (no se automatiza)\n- Día 1: WhatsApp (plantilla)\n- Día 3: correo con enlace de agenda (o WhatsApp si no hay correo)\n- Día 7: último WhatsApp y correo\n- Día 9: se cierra como perdido\n\nSi el lead responde, el flujo 01 lo devuelve a la fase 1. Si pide la baja, no se le escribe más.",
+        "width": 620,
+        "height": 300
+      },
+      "name": "Nota",
+      "type": "n8n-nodes-base.stickyNote"
+    },
+    {
+      "id": "c0c04716-52c1-4253-bded-4c120ee65b15",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "name": "Cada 15 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "b82b1f72-ae76-4322-8a3b-502223cb37ef",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Cambia estos valores por los de tu empresa. Aquí no hay secretos:\n// las claves van en las credenciales de n8n (Supabase, Claude, WhatsApp, Cal.com, Brevo).\nconst CONFIG = {\n  empresa: 'Instalaciones Ejemplo',\n  actividad: 'aerotermia, placas solares y climatización',\n  zona_trabajo: 'Zaragoza y alrededores',\n  supabase_url: 'https://TU-PROYECTO.supabase.co',\n  whatsapp_phone_id: 'TU_PHONE_NUMBER_ID',\n  calcom_event_type_id: 0,\n  comercial: { nombre: 'Laura', email: 'comercial@tu-dominio.es' },\n  remitente: { nombre: 'Instalaciones Ejemplo', email: 'hola@tu-dominio.es' },\n  enlace_agenda: 'https://cal.com/tu-empresa/visita',\n  enlace_resena: 'https://g.page/r/TU_FICHA/review',\n  modelo: 'claude-opus-5-5',\n  // Regla de encaje: la escribe el equipo, no la IA.\n  regla: {\n    servicios: ['aerotermia', 'placas', 'solar', 'fotovolt', 'climatiz', 'aire acondicionado', 'bomba de calor'],\n    municipios: ['zaragoza', 'utebo', 'cuarte', 'cadrete', 'maria de huerva', 'la muela', 'villanueva de gallego', 'zuera', 'alfajarin', 'pastriz', 'la puebla de alfinden'],\n    prefijos_cp: ['500', '501'],\n    plazo_max_meses: 6\n  },\n  mensaje_no_encaja: 'Gracias por contarnos tu proyecto. Ahora mismo no es algo que podamos atender bien, así que preferimos no hacerte perder el tiempo. Si cambia algo, escríbenos cuando quieras.'\n};\n\n return [{ json: { config: CONFIG } }]; "
+      },
+      "name": "Config",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        280,
+        0
+      ]
+    },
+    {
+      "id": "5ce07d54-a08b-4413-8093-8832bc5a0030",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "estado",
+              "value": "eq.cualificando"
+            },
+            {
+              "name": "select",
+              "value": "id,nombre,telefono,email,creado,ultimo_msg_cliente,paso_seguimiento"
+            }
+          ]
+        }
+      },
+      "name": "Leads a medias",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        560,
+        0
+      ]
+    },
+    {
+      "id": "12af27d5-fdf5-46c5-95db-b670fe1d4339",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "    const HORA = 3600 * 1000;\n    // [paso al que se pasa, horas sin respuesta del cliente, acción]\n    const PASOS = [[1, 2, 'aviso_2h'], [2, 24, 'whatsapp_d1'], [3, 72, 'correo_d3'], [4, 168, 'final_d7'], [5, 216, 'cerrar']];\n    const ahora = Date.now();\n    const salida = [];\n    for (const { json: lead } of $input.all()) {\n      if (!lead.id) continue;\n      const horas = (ahora - new Date(lead.ultimo_msg_cliente || lead.creado).getTime()) / HORA;\n      const siguiente = PASOS.find(([paso]) => paso === (lead.paso_seguimiento || 0) + 1);\n      if (siguiente && horas >= siguiente[1]) salida.push({ json: { lead, paso: siguiente[0], accion: siguiente[2] } });\n    }\n    return salida;\n"
+      },
+      "name": "Decidir paso",
+      "type": "n8n-nodes-base.code",
+      "position": [
+        840,
+        0
+      ]
+    },
+    {
+      "id": "df78dd19-d266-4550-b2cd-9f5c5a346a02",
+      "typeVersion": 3.2,
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "9170f139-7260-4917-839e-f95ffcebcdd5",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "aviso_2h",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "aviso_2h"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "a776eac2-d132-4c01-9893-369110e24672",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "whatsapp_d1",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "whatsapp_d1"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "21423e7d-c697-4699-a9cb-8b5b2fdd4e46",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "correo_d3",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "correo_d3"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "ee55e88f-862f-4108-b4f9-dcb857d54b28",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "final_d7",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "final_d7"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "loose"
+                },
+                "conditions": [
+                  {
+                    "id": "de596fda-d27b-4ea7-b0b3-1a4fb6cad276",
+                    "leftValue": "={{ $json.accion }}",
+                    "rightValue": "cerrar",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cerrar"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "¿Qué toca?",
+      "type": "n8n-nodes-base.switch",
+      "position": [
+        1120,
+        0
+      ]
+    },
+    {
+      "id": "1626d43f-58b3-4b6c-8f20-6cded495193d",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: $('Config').first().json.config.remitente.nombre, email: $('Config').first().json.config.remitente.email }, to: [{ email: $('Config').first().json.config.comercial.email }], subject: 'Llama a ' + ($json.lead.nombre || $json.lead.telefono) + ': lleva 2 h sin responder', htmlContent: '<p>Este contacto dejó la conversación a medias. Una llamada ahora suele recuperarlo.</p><p>Teléfono: <a href=\"tel:+' + $json.lead.telefono + '\">+' + $json.lead.telefono + '</a></p>' }) }}"
+      },
+      "name": "Aviso 2 h al comercial",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Brevo (api-key)"
+        }
+      },
+      "position": [
+        1400,
+        -400
+      ]
+    },
+    {
+      "id": "36b6b072-d28d-47c7-8db3-922f142d684c",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.lead.telefono, type: 'template', template: { name: 'seguimiento_d1', language: { code: 'es' }, components: [{ type: 'body', parameters: [{ type: 'text', text: $json.lead.nombre || 'hola' }] }] } }) }}"
+      },
+      "name": "WhatsApp día 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        1400,
+        -200
+      ]
+    },
+    {
+      "id": "bec127b9-c13f-443e-becd-a4c836d4dbb7",
+      "typeVersion": 2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "ea386aa2-5350-4e6a-ad11-60a7c282806d",
+              "leftValue": "={{ $json.lead.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Tiene correo? (día 3)",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1400,
+        0
+      ]
+    },
+    {
+      "id": "5a58495f-a6ad-4b24-a74f-3ac84a8c16ab",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: $('Config').first().json.config.remitente.nombre, email: $('Config').first().json.config.remitente.email }, to: [{ email: $json.lead.email, name: $json.lead.nombre || '' }], subject: 'Tu consulta sobre la instalación', htmlContent: '<p>Hola ' + ($json.lead.nombre || '') + ',</p><p>Nos quedamos a medias el otro día. Si te viene mejor, elige directamente cuándo pasamos a verlo:</p><p><a href=\"' + $('Config').first().json.config.enlace_agenda + '\">Elegir día y hora</a></p><p>Si ya no te interesa, responde BAJA y no te escribimos más.</p>' }) }}"
+      },
+      "name": "Correo día 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Brevo (api-key)"
+        }
+      },
+      "position": [
+        1680,
+        -80
+      ]
+    },
+    {
+      "id": "7a2ca7f8-b58c-41d6-99d2-7f510b9a51d6",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.lead.telefono, type: 'template', template: { name: 'seguimiento_d3', language: { code: 'es' }, components: [{ type: 'body', parameters: [{ type: 'text', text: $json.lead.nombre || 'hola' }] }] } }) }}"
+      },
+      "name": "WhatsApp día 3 (sin correo)",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        1680,
+        80
+      ]
+    },
+    {
+      "id": "b94c4599-5fdf-4e1c-b2ae-dc11de7770b2",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $('Config').first().json.config.whatsapp_phone_id }}/messages",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ messaging_product: 'whatsapp', to: $json.lead.telefono, type: 'template', template: { name: 'seguimiento_d7', language: { code: 'es' }, components: [{ type: 'body', parameters: [{ type: 'text', text: $json.lead.nombre || 'hola' }] }] } }) }}"
+      },
+      "name": "WhatsApp día 7",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "WhatsApp Cloud API (Authorization: Bearer)"
+        }
+      },
+      "position": [
+        1400,
+        240
+      ]
+    },
+    {
+      "id": "d99f6868-c4de-411e-8771-716fa8b87731",
+      "typeVersion": 2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "aa6137a5-8ea5-4b98-98ce-f6799ba3236f",
+              "leftValue": "={{ $('Decidir paso').item.json.lead.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "name": "¿Tiene correo? (día 7)",
+      "type": "n8n-nodes-base.if",
+      "position": [
+        1680,
+        240
+      ]
+    },
+    {
+      "id": "0e13b350-c4cf-48ed-8b17-13a2989e54e6",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.brevo.com/v3/smtp/email",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sender: { name: $('Config').first().json.config.remitente.nombre, email: $('Config').first().json.config.remitente.email }, to: [{ email: $('Decidir paso').item.json.lead.email }], subject: 'Último mensaje sobre tu consulta', htmlContent: '<p>Hola ' + ($('Decidir paso').item.json.lead.nombre || '') + ',</p><p>No queremos insistir más. Si en algún momento quieres retomarlo, aquí tienes la agenda: <a href=\"' + $('Config').first().json.config.enlace_agenda + '\">elegir día y hora</a>.</p>' }) }}"
+      },
+      "name": "Correo día 7",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Brevo (api-key)"
+        }
+      },
+      "position": [
+        1960,
+        240
+      ]
+    },
+    {
+      "id": "a15219c8-12c4-443a-b3bd-fd529eae6258",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/leads?id=eq.{{ $('Decidir paso').item.json.lead.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ paso_seguimiento: $('Decidir paso').item.json.paso, estado: $('Decidir paso').item.json.accion === 'cerrar' ? 'perdido' : 'cualificando' }) }}"
+      },
+      "name": "Guardar paso",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        2240,
+        0
+      ]
+    },
+    {
+      "id": "c8d9378b-48a6-4413-89f5-4050920229d2",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.config.supabase_url }}/rest/v1/eventos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {},
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ lead_id: $('Decidir paso').item.json.lead.id, tipo: 'seguimiento_' + $('Decidir paso').item.json.accion, detalle: { paso: $('Decidir paso').item.json.paso } }) }}"
+      },
+      "name": "Registrar evento",
+      "type": "n8n-nodes-base.httpRequest",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Supabase (apikey)"
+        }
+      },
+      "position": [
+        2520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Cada 15 minutos": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Leads a medias",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leads a medias": {
+      "main": [
+        [
+          {
+            "node": "Decidir paso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decidir paso": {
+      "main": [
+        [
+          {
+            "node": "¿Qué toca?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Qué toca?": {
+      "main": [
+        [
+          {
+            "node": "Aviso 2 h al comercial",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WhatsApp día 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Tiene correo? (día 3)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WhatsApp día 7",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Guardar paso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene correo? (día 3)": {
+      "main": [
+        [
+          {
+            "node": "Correo día 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "WhatsApp día 3 (sin correo)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp día 7": {
+      "main": [
+        [
+          {
+            "node": "¿Tiene correo? (día 7)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tiene correo? (día 7)": {
+      "main": [
+        [
+          {
+            "node": "Correo día 7",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Guardar paso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aviso 2 h al comercial": {
+      "main": [
+        [
+          {
+            "node": "Guardar paso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp día 1": {
+      "main": [
+        [
+          {
+            "node": "Guardar paso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correo día 3": {
+      "main": [
+        [
+          {
+            "node": "Guardar paso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp día 3 (sin correo)": {
+      "main": [
+        [
+          {
+            "node": "Guardar paso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correo día 7": {
+      "main": [
+        [
+          {
+            "node": "Guardar paso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar paso": {
+      "main": [
+        [
+          {
+            "node": "Registrar evento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  }
+}
